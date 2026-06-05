@@ -1,0 +1,67 @@
+---
+title: "R Notebook"
+---
+
+
+
+```{r}
+library("tximport")
+library("DESeq2")
+library("stringr")
+
+#load("../pipeline_resources/tx2gene.Rdata")
+tx2gene <- read.table("../pipeline_resources/salmon_tx2gene.tsv")
+```
+
+```{r}
+quant_sf_files <- Sys.glob("../count_data/*.sf",)
+
+# order based on the first portion of the filename (the sample number)
+sample_nums_in_orig_order <- as.numeric(str_extract(quant_sf_files, "\\d+"))
+correct_order_indices <- order(sample_nums_in_orig_order)
+quant_sf_files <- quant_sf_files[correct_order_indices]
+
+
+
+txi.salmon <- tximport(quant_sf_files, type = "salmon", tx2gene = tx2gene[, c(1,3)])
+coldata <- read.delim("../pipeline_resources/coldata.csv", sep = ",")
+
+coldata$treatment <- as.factor(coldata$treatment)
+coldata$genotype <- as.factor(coldata$genotype)
+
+# rownames of coldata needs to be sample number
+rownames(coldata) <- coldata$sample_name
+dds <- DESeqDataSetFromTximport(txi.salmon, colData = coldata, design = ~genotype + treatment)
+
+# colnames of dds needs to be sample number
+colnames(dds) <- rownames(coldata)
+
+## excluding certain groups
+ # coldata <- coldata[coldata$treatment == "oxldl",]
+ # dds <- dds[, rownames(coldata)]
+ # design(dds) <- ~ genotype
+
+print(quant_sf_files)
+print(coldata)
+
+```
+
+
+
+# Export TPM list
+```{r}
+tpms <- txi.salmon$abundance
+
+# colnames of TPMs needs to be the sample numbers
+# rownames of TPMs needs to be gene symbol
+colnames(tpms) <- sample_nums_in_orig_order[correct_order_indices]
+
+
+write.csv(tpms, "../pipeline_resources/tpms_new.csv")
+
+
+save(dds, coldata, tpms, file = "../pipeline_resources/dds_and_coldata.Rdata")
+
+```
+
+

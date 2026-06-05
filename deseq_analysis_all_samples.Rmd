@@ -1,0 +1,43 @@
+
+
+```{r}
+library(DESeq2)
+library(pheatmap)
+
+load("/pipeline_resources/dds_and_coldata.RData")
+
+
+
+```
+
+```{r}
+
+dds <- dds[rowSums(counts(dds)) >= 10]
+
+dds$genotype <- relevel(dds$genotype, ref = "wt")
+dds$treatment <- relevel(dds$treatment, ref = "control")
+
+dds <- DESeq(dds)
+
+
+
+rld <- rlog(dds)
+
+plotPCA(rld, ntop = 500, intgroup = c("genotype", "treatment"), returnData = FALSE)
+
+top_var_genes <- assay(rld)[order(rowVars(assay(rld)), decreasing = TRUE)[1:1000],]
+
+
+pheatmap(top_var_genes, scale = "row", annotation_col = coldata, width = 10, height = 10, show_rownames = FALSE)
+
+res_treatment <- results(dds, contrast = c("treatment", "oxldl", "control"))
+res_treatment <- lfcShrink(dds, type = "ashr", res = res_treatment)
+
+res_genotype <- results(dds, contrast = c("genotype", "pim1ko", "wt"))
+res_genotype <- lfcShrink(dds, type = "ashr", res = res_genotype)
+```
+
+```{r}
+write.csv(data.frame(res_genotype), file = "../results/DE_all_samples/pim1ko_vs_wt_all_samples.csv")
+write.csv(data.frame(res_treatment), file = "../results/DE_all_samples/oxldl_vs_control_all_samples.csv")
+```
